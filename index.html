@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fresh OTT Channel</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #131722;
+      --text: #f3f5f8;
+      --muted: #9aa3b2;
+      --accent: #3b82f6;
+      --border: #23293a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      padding: 14px 20px; background: rgba(11, 13, 18, 0.92); border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 700; font-size: 18px; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, button {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 14px;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); cursor: pointer; font-weight: 600; }
+    main { max-width: 1120px; margin: 0 auto; padding: 20px; }
+    .player-box { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 24px; }
+    .player-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    iframe { width: 100%; height: 460px; border: 0; display: block; background: #000; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; cursor: pointer; }
+    .thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #1b2130; display: block; }
+    .card-body { padding: 12px; }
+    .card-title { font-weight: 600; font-size: 15px; }
+    .card-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Fresh OTT</div>
+    <div class="controls">
+      <input id="channelInput" type="text" placeholder="channel_username" />
+      <input id="msgIdInput" type="number" min="1" placeholder="message_id" style="width: 120px;" />
+      <button class="primary" id="loadBtn">Play</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="player-box">
+      <div class="player-head">
+        <div>
+          <div id="nowTitle" style="font-weight:600;">Select a video</div>
+          <div id="nowMeta" style="color:#9aa3b2;font-size:13px;">Telegram embed</div>
+        </div>
+        <a id="tgLink" href="#" target="_blank" rel="noopener" style="color:#93c5fd;text-decoration:none;font-size:14px;">Open in Telegram ↗</a>
+      </div>
+      <iframe id="tgFrame" src="" allow="autoplay; fullscreen" allowfullscreen></iframe>
+    </section>
+
+    <section class="grid" id="videoGrid"></section>
+  </main>
+
+  <script>
+    const DEFAULT_CHANNEL = "ottstorag";
+    const FALLBACK = [{ id: 3, title: "Video #3", tag: "Channel Post", thumb: "" }];
+
+    const channelInput = document.getElementById("channelInput");
+    const msgIdInput = document.getElementById("msgIdInput");
+    const loadBtn = document.getElementById("loadBtn");
+    const tgFrame = document.getElementById("tgFrame");
+    const nowTitle = document.getElementById("nowTitle");
+    const nowMeta = document.getElementById("nowMeta");
+    const tgLink = document.getElementById("tgLink");
+    const videoGrid = document.getElementById("videoGrid");
+
+    function play(item) {
+      const ch = (channelInput.value || DEFAULT_CHANNEL).replace(/^@/, "").trim();
+      const id = Number(item.id);
+      if (!ch || !id) return;
+      const postUrl = `https://t.me/${ch}/${id}`;
+      tgFrame.src = `${postUrl}?embed=1&mode=tme`;
+      tgLink.href = postUrl;
+      nowTitle.textContent = item.title || `Post #${id}`;
+      nowMeta.textContent = `@${ch} • #${id}`;
+      msgIdInput.value = id;
+    }
+
+    function render(items) {
+      videoGrid.innerHTML = "";
+      items.forEach((v) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          ${v.thumb ? `<img class="thumb" src="${v.thumb}" alt="${v.title}" />` : `<div class="thumb"></div>`}
+          <div class="card-body">
+            <div class="card-title">${v.title || `Post #${v.id}`}</div>
+            <div class="card-sub">${v.tag || "Embed"} • #${v.id}</div>
+          </div>
+        `;
+        card.onclick = () => play(v);
+        videoGrid.appendChild(card);
+      });
+    }
+
+    async function init() {
+      channelInput.value = DEFAULT_CHANNEL;
+      let items = FALLBACK;
+      try {
+        const res = await fetch("./videos.json", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length) items = data;
+        }
+      } catch (_) {}
+      render(items);
+      if (items.length) play(items[0]);
+    }
+
+    loadBtn.onclick = () => play({ id: msgIdInput.value, title: `Post #${msgIdInput.value}` });
+    init();
+  </script>
+</body>
+</html>
